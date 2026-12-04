@@ -4,6 +4,7 @@
 from pathlib import Path
 import pandas as pd
 import joblib
+import numpy as np
 from sklearn.preprocessing import StandardScaler
 
 # configuration
@@ -16,11 +17,12 @@ DATA_PATH = (
     / "mt001_clean.csv"
 )
 
-ARTIFACTS_DIR = PROJECT_ROOT / "arttifacts"
+ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
 SCALER_PATH = ARTIFACTS_DIR / "standard_scaler.joblib"
 
+LOOKBACK = 96
 CONSUMER = "MT_001"
 
 # load processed data
@@ -99,7 +101,97 @@ def scale_data(train, validation, test):
     # save the fitted scaler for future inference
     joblib.dump(scaler, SCALER_PATH)
 
+
+    # --------------------------------------------------------
+    # CREATE GRU SEQUENCES
+    # --------------------------------------------------------
+
+    # Training sequences use only training observations
+    X_train, y_train = create_sequences(
+        history=train_scaled.iloc[:LOOKBACK],
+        targets=train_scaled.iloc[LOOKBACK:],
+    )
+
+    # Validation sequences can use the final training
+    # observations as historical context
+    X_val, y_val = create_sequences(
+        history=train_scaled.tail(LOOKBACK),
+        targets=validation_scaled,
+    )
+
+    # Test sequences can use the final validation
+    # observations as historical context
+    X_test, y_test = create_sequences(
+        history=validation_scaled.tail(LOOKBACK),
+        targets=test_scaled,
+    )
+
+    print("\n" + "=" * 60)
+    print("GRU TIME-SERIES SEQUENCES")
+    print("=" * 60)
+
+    print("\nTraining:")
+    print("X_train shape:", X_train.shape)
+    print("y_train shape:", y_train.shape)
+
+    print("\nValidation:")
+    print("X_val shape:", X_val.shape)
+    print("y_val shape:", y_val.shape)
+
+    print("\nTesting:")
+    print("X_test shape:", X_test.shape)
+    print("y_test shape:", y_test.shape)
+
+
     return train_scaled, validation_scaled, test_scaled, scaler
+
+# ============================================================
+# 5. CREATE TIME-SERIES SEQUENCES
+# ============================================================
+
+def create_sequences(history, targets, lookback=LOOKBACK):
+
+    """
+    Create input windows and next-step prediction targets.
+
+    history:
+        Previous observations available for input context.
+
+    targets:
+        Observations that belong to the partition
+        we want to predict.
+
+    lookback:
+        Number of previous time steps used for prediction.
+    """
+
+    # Combine historical context with the target partition
+    combined = pd.concat([history, targets])
+
+    # Convert to NumPy arrays
+    values = combined.to_numpy(dtype="float32")
+
+    X = []
+    y = []
+
+    # The first target occurs immediately after the history
+    target_start = len(history)
+
+    for i in range(target_start, len(values)):
+
+        # Previous 96 observations
+        X.append(values[i - lookback:i])
+
+        # Next observation
+        y.append(values[i])
+
+    # Convert lists to NumPy arrays
+    X = np.array(X, dtype="float32").reshape(-1, lookback, 1)
+
+    y = np.array(y, dtype="float32").reshape(-1, 1)
+
+    return X, y
+
 
 # execution
 if __name__ == "__main__":
