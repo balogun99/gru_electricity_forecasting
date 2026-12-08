@@ -1,5 +1,5 @@
 # Chronological Data Splitting and Data Scaling and Leakage Prevention..
-
+# this loads, splits, scales and sequences the data
 # import libraries
 from pathlib import Path
 import pandas as pd

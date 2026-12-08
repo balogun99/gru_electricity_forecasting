@@ -1,0 +1,13 @@
+Building the GRU model architecture
+Now we move to the core of the project: building the Gated Recurrent Unit (GRU) neural network.
+5.1 Understand what the GRU will do
+A GRU is a type of recurrent neural network designed to learn patterns in sequential data.
+
+For our electricity forecasting project, it will learn patterns such as:
+- How electricity consumption changes over time.
+- Whether recent consumption is increasing or decreasing.
+- Repeated daily consumption patterns.
+- How previous readings relate to the next reading.
+A GRU uses two important gates:
+1. Update gate: Controls how much previous information should be retained.
+2. Reset gate: Controls how much previous information should be forgotten when processing new information.
